@@ -1,0 +1,104 @@
+[00:02, 27/07/2026] Raihan: I'm building "Redline," a B2B compliance agent for Sri Lanka's Personal Data Protection Act No. 9 of
+2022 (as amended by Act No. 22 of 2025). It has two core features for the hackathon MVP:
+1. Ingests a company's policy documents and a set of PDPA rules, analyzes each policy against the
+   rules, and produces a risk-classified compliance report (compliant / at-risk / non-compliant) with
+   suggested changes.
+2. Monitors for new/updated PDPA rules, re-runs the analysis, and flags which existing company
+   policies are now affected.
+
+A secondary, optional path: when a fix is a technical/system control (not just a policy wording
+change), the agent can draft a code patch and open a GitHub draft PR, subject to human approval.
+
+Set up a Python project:
+redline/
+├── data/pdpa_rules/          # structured PDPA rule entries
+├── data/company_policies/    # sample company policy documents
+├── data/sample_codebase/     # small dummy repo, for the optional code-patch path
+├── agent/stages/
+├── agent/orchestrator.py
+├── agent/trace.py
+├── agent/config.py
+├── demo/run_demo.py
+├── requirements.txt
+└── .env.example
+
+requirements.txt: anthropic, chromadb, sentence-transformers, PyGithub, python-dotenv.
+Scaffold empty files with docstrings only, no logic yet.
+[00:02, 27/07/2026] Raihan: In data/pdpa_rules/, create 5-6 short structured PDPA rule entries as JSON files, each with:
+{"rule_id": str, "title": str, "clause_text": str, "category": str} — covering things like breach
+notification timelines, consent requirements, data retention limits, and cross-border transfer rules.
+Comment clearly that these are illustrative rule summaries, not verbatim legal text.
+
+In data/company_policies/, create 4-5 sample company policy documents (.txt), each 100-200 words,
+written like real internal policy excerpts for a fictional Sri Lankan B2B software company — e.g.
+data_retention_policy.txt, breach_response_policy.txt, consent_collection_policy.txt,
+third_party_data_sharing_policy.txt. Make at least:
+- 1 policy clearly compliant with the rules
+- 1 policy clearly non-compliant (e.g. retains data indefinitely, contradicting a retention rule)
+- 1 policy vague/ambiguous (no clear procedure), to trigger a "needs clarification" classification
+
+In data/sample_regulations/, keep the 3 update files from before (relevant/clear, irrelevant,
+ambiguous) — these represent incoming PDPA updates that get checked against existing policies.
+[00:03, 27/07/2026] Raihan: In agent/stages/analyze_policy.py, write analyze_policy(policy_text: str, pdpa_rules: list[dict]) -> dict
+that calls Claude (model claude-sonnet-4-6) with the policy text and the list of PDPA rule entries,
+asking it to classify the policy against each relevant rule. Response as strict JSON:
+{
+  "policy_summary": str,
+  "findings": [
+    {"rule_id": str, "status": "compliant"|"at_risk"|"non_compliant"|"needs_clarification",
+     "reasoning": str, "suggested_change": str|null}
+  ],
+  "overall_status": "compliant"|"at_risk"|"non_compliant"|"needs_clarification"
+}
+Strip JSON code fences before parsing. Add a _main_ block that loads all files from
+data/pdpa_rules/ and data/company_policies/, runs analyze_policy on each policy, and prints results.
+[00:03, 27/07/2026] Raihan: In agent/stages/filter_relevance.py, write filter_relevance(regulation_text: str) -> dict that calls
+Claude to determine if an incoming PDPA update (from data/sample_regulations/) is relevant to our
+company profile (import from config.py). Strict JSON: {"relevant": bool, "reasoning": str}.
+
+In agent/stages/extract_requirement.py, write extract_requirement(regulation_text: str) -> dict that
+extracts a structured requirement from a relevant update. Strict JSON:
+{"requirement": str, "affects_categories": [str], "ambiguous": bool, "ambiguity_note": str|null,
+ "possible_interpretations": [str]}.
+Both: strip JSON fences before parsing. Test against the 3 sample regulation files.
+[00:03, 27/07/2026] Raihan: In agent/stages/match_policies_to_update.py, write match_policies_to_update(requirement: dict,
+company_policies: list[dict]) -> list[dict] that, for a newly extracted requirement, checks each
+existing company policy (from data/company_policies/) and returns which ones are now potentially
+affected, with a one-line reason each. Use embeddings (sentence-transformers, all-MiniLM-L6-v2) to
+find the top matching policies, then confirm relevance with a Claude call. Return:
+[{"policy_file": str, "relevance_reason": str}]
+[00:03, 27/07/2026] Raihan: In agent/stages/generate_report.py, write generate_report(analysis_results: list[dict], source: str) -> dict
+that takes the findings from analyze_policy (or match_policies_to_update) and produces a comprehensive
+human-readable compliance report via Claude: what's compliant, what's at risk, what's non-compliant,
+and concrete suggested next steps for each. Return strict JSON:
+{"summary": str, "compliant_items": [...], "at_risk_items": [...], "non_compliant_items": [...],
+ "recommended_actions": [...]}.
+This report is what gets handed to the business owner + legal reviewer for their decision.
+[00:03, 27/07/2026] Raihan: Keep agent/stages/code_search.py and agent/stages/draft_patch.py as before, but reframe as the
+"technical fix" path: only triggered when a human decision (simulated in the demo as a config flag
+or CLI prompt) marks a recommended action as "requires code/system change" rather than "policy
+wording change only". code_search searches data/sample_codebase/ (a small dummy repo representing
+system controls like retention scripts) using the recommended_action text. draft_patch proposes a
+diff + justification exactly as before.
+[00:04, 27/07/2026] Raihan: Write agent/trace.py: same Trace class as before (log stage, input_summary, output_summary; render()
+prints a clean step-by-step trail).
+
+Write agent/orchestrator.py with two entry points:
+1. run_policy_audit() — loads all PDPA rules and company policies, runs analyze_policy on each policy,
+   logs each finding, calls generate_report, logs the final report. Returns the report.
+2. run_regulation_update(regulation_text: str) — runs filter_relevance; if not relevant, log + stop
+   ("discarded"). If relevant, run extract_requirement; if ambiguous, log + stop ("escalated" with
+   possible_interpretations). Otherwise run match_policies_to_update, log which policies are affected,
+   call generate_report, and log a simulated human decision point: for each recommended_action, if it's
+   flagged as needing a code/system fix, run code_search + draft_patch (log the branch explicitly) and
+   optionally open_pr; otherwise stop with status "policy_update_needed" and no code involved.
+Wrap every stage call in a retry helper (log error, retry once, escalate to human admin on repeated
+failure). Every branch needs a clear one-line reasoning in trace.log() — this is your visible decision
+trail for judges.
+[00:04, 27/07/2026] Raihan: Write demo/run_demo.py: a CLI script with two demo scenarios, each pausing with "press enter to
+continue" between steps:
+1. Policy Audit Demo: run orchestrator.run_policy_audit(), print the trace and the final report
+   clearly (compliant/at-risk/non-compliant breakdown).
+2. Regulation Update Demo: run orchestrator.run_regulation_update() against each of the 3 sample
+   regulation files in turn, printing the trace for each so it's visibly different (discarded /
+   escalated / policy_update_needed / code patch + PR opened).
