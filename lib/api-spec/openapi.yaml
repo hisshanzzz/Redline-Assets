@@ -3,20 +3,31 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Redline - PDPA Compliance Agent API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: rules
+    description: PDPA rules
+  - name: policies
+    description: Company policies
+  - name: reports
+    description: Compliance reports
+  - name: regulations
+    description: Regulation updates
+  - name: audit
+    description: Audit operations
+  - name: dashboard
+    description: Dashboard summaries
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +35,535 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /rules:
+    get:
+      operationId: listRules
+      tags: [rules]
+      summary: List all PDPA rules
+      responses:
+        "200":
+          description: List of PDPA rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PdpaRule"
+    post:
+      operationId: createRule
+      tags: [rules]
+      summary: Create a PDPA rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PdpaRuleInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PdpaRule"
+
+  /rules/{id}:
+    delete:
+      operationId: deleteRule
+      tags: [rules]
+      summary: Delete a PDPA rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /policies:
+    get:
+      operationId: listPolicies
+      tags: [policies]
+      summary: List all company policies
+      responses:
+        "200":
+          description: List of policies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Policy"
+    post:
+      operationId: createPolicy
+      tags: [policies]
+      summary: Create a company policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Policy"
+
+  /policies/{id}:
+    get:
+      operationId: getPolicy
+      tags: [policies]
+      summary: Get a single policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Policy detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Policy"
+        "404":
+          description: Not found
+    delete:
+      operationId: deletePolicy
+      tags: [policies]
+      summary: Delete a policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /policies/{id}/analyze:
+    post:
+      operationId: analyzePolicy
+      tags: [policies]
+      summary: Run Claude compliance analysis on a single policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Compliance report produced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceReport"
+        "404":
+          description: Policy not found
+
+  /reports:
+    get:
+      operationId: listReports
+      tags: [reports]
+      summary: List all compliance reports
+      responses:
+        "200":
+          description: List of reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComplianceReport"
+
+  /reports/{id}:
+    get:
+      operationId: getReport
+      tags: [reports]
+      summary: Get a single compliance report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Report detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceReport"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteReport
+      tags: [reports]
+      summary: Delete a report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /audit/run:
+    post:
+      operationId: runAudit
+      tags: [audit]
+      summary: Run full policy audit against all PDPA rules (Claude-powered)
+      responses:
+        "200":
+          description: Audit completed, returns all produced reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditResult"
+
+  /regulations:
+    get:
+      operationId: listRegulations
+      tags: [regulations]
+      summary: List all regulation updates
+      responses:
+        "200":
+          description: List of regulation updates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegulationUpdate"
+    post:
+      operationId: createRegulation
+      tags: [regulations]
+      summary: Submit a new regulation update for processing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegulationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegulationUpdate"
+
+  /regulations/{id}:
+    get:
+      operationId: getRegulation
+      tags: [regulations]
+      summary: Get a single regulation update
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Regulation update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegulationUpdate"
+        "404":
+          description: Not found
+
+  /regulations/{id}/process:
+    post:
+      operationId: processRegulation
+      tags: [regulations]
+      summary: Process a regulation update (filter relevance, extract requirement, match policies)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Processing result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegulationUpdate"
+        "404":
+          description: Not found
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get compliance overview stats
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/activity:
+    get:
+      operationId: getDashboardActivity
+      tags: [dashboard]
+      summary: Recent activity feed (audits, regulation updates)
+      responses:
+        "200":
+          description: Recent activity events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEvent"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    PdpaRule:
+      type: object
+      required: [id, ruleId, title, clauseText, category, createdAt]
+      properties:
+        id:
+          type: integer
+        ruleId:
+          type: string
+        title:
+          type: string
+        clauseText:
+          type: string
+        category:
+          type: string
+        createdAt:
+          type: string
+
+    PdpaRuleInput:
+      type: object
+      required: [ruleId, title, clauseText, category]
+      properties:
+        ruleId:
+          type: string
+        title:
+          type: string
+        clauseText:
+          type: string
+        category:
+          type: string
+
+    Policy:
+      type: object
+      required: [id, name, content, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+
+    PolicyInput:
+      type: object
+      required: [name, content]
+      properties:
+        name:
+          type: string
+        content:
+          type: string
+
+    ComplianceFinding:
+      type: object
+      required: [ruleId, status, reasoning]
+      properties:
+        ruleId:
+          type: string
+        status:
+          type: string
+          enum: [compliant, at_risk, non_compliant, needs_clarification]
+        reasoning:
+          type: string
+        suggestedChange:
+          type: ["string", "null"]
+
+    ComplianceReport:
+      type: object
+      required: [id, policyId, policyName, overallStatus, policySummary, findings, createdAt]
+      properties:
+        id:
+          type: integer
+        policyId:
+          type: integer
+        policyName:
+          type: string
+        overallStatus:
+          type: string
+          enum: [compliant, at_risk, non_compliant, needs_clarification]
+        policySummary:
+          type: string
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplianceFinding"
+        reportSummary:
+          type: ["string", "null"]
+        recommendedActions:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+
+    AuditResult:
+      type: object
+      required: [reports, totalPolicies, completedAt]
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplianceReport"
+        totalPolicies:
+          type: integer
+        completedAt:
+          type: string
+
+    AffectedPolicy:
+      type: object
+      required: [policyId, policyName, relevanceReason]
+      properties:
+        policyId:
+          type: integer
+        policyName:
+          type: string
+        relevanceReason:
+          type: string
+
+    ExtractedRequirement:
+      type: object
+      required: [requirement, affectsCategories, ambiguous]
+      properties:
+        requirement:
+          type: string
+        affectsCategories:
+          type: array
+          items:
+            type: string
+        ambiguous:
+          type: boolean
+        ambiguityNote:
+          type: ["string", "null"]
+        possibleInterpretations:
+          type: array
+          items:
+            type: string
+
+    RegulationUpdate:
+      type: object
+      required: [id, title, content, status, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        status:
+          type: string
+          enum: [pending, relevant, irrelevant, escalated, processed]
+        relevanceReasoning:
+          type: ["string", "null"]
+        requirement:
+          oneOf:
+            - $ref: "#/components/schemas/ExtractedRequirement"
+            - type: "null"
+        affectedPolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffectedPolicy"
+        createdAt:
+          type: string
+        processedAt:
+          type: ["string", "null"]
+
+    RegulationInput:
+      type: object
+      required: [title, content]
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [totalPolicies, totalRules, totalReports, complianceBreakdown, recentReportsCount, pendingRegulations]
+      properties:
+        totalPolicies:
+          type: integer
+        totalRules:
+          type: integer
+        totalReports:
+          type: integer
+        complianceBreakdown:
+          type: object
+          required: [compliant, at_risk, non_compliant, needs_clarification]
+          properties:
+            compliant:
+              type: integer
+            at_risk:
+              type: integer
+            non_compliant:
+              type: integer
+            needs_clarification:
+              type: integer
+        recentReportsCount:
+          type: integer
+        pendingRegulations:
+          type: integer
+
+    ActivityEvent:
+      type: object
+      required: [id, type, title, description, timestamp]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [audit, regulation_update, policy_added, rule_added]
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: ["string", "null"]
+        timestamp:
+          type: string

@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Redline"
+version = "1.0.0"
+id = "artifacts/redline"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19423
+
+[services.development]
+run = "pnpm --filter @workspace/redline run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/redline", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/redline/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19423"
+BASE_PATH = "/"
