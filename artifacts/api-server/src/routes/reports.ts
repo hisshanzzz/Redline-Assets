@@ -10,20 +10,21 @@ import {
 
 const router: IRouter = Router();
 
+function serializeReport(r: typeof complianceReportsTable.$inferSelect) {
+  return {
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    findings: r.findings as object[],
+    recommendedActions: (r.recommendedActions as string[]) ?? [],
+  };
+}
+
 router.get("/reports", async (_req, res): Promise<void> => {
   const reports = await db
     .select()
     .from(complianceReportsTable)
     .orderBy(desc(complianceReportsTable.createdAt));
-  res.json(
-    ListReportsResponse.parse(
-      reports.map((r) => ({
-        ...r,
-        findings: r.findings as object[],
-        recommendedActions: (r.recommendedActions as string[]) ?? [],
-      }))
-    )
-  );
+  res.json(ListReportsResponse.parse(reports.map(serializeReport)));
 });
 
 router.get("/reports/:id", async (req, res): Promise<void> => {
@@ -40,13 +41,7 @@ router.get("/reports/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Report not found" });
     return;
   }
-  res.json(
-    GetReportResponse.parse({
-      ...report,
-      findings: report.findings as object[],
-      recommendedActions: (report.recommendedActions as string[]) ?? [],
-    })
-  );
+  res.json(GetReportResponse.parse(serializeReport(report)));
 });
 
 router.delete("/reports/:id", async (req, res): Promise<void> => {

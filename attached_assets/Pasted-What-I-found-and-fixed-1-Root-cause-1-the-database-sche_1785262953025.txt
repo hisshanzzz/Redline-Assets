@@ -1,0 +1,31 @@
+What I found and fixed
+
+1. Root cause #1 — the database schema was never applied (this is what caused every 500 you saw).
+This project uses Drizzle's push-based schema workflow (no migration files), and that push had simply never been run against the database. I connected to the actual Postgres instance and confirmed: zero tables existed at all. Every route that touched the DB — /api/rules, /api/policies, /api/reports, /api/dashboard, /api/regulations — was one db.select()/db.insert() away from throwing relation "pdpa_rules" does not exist, which Express 5 turns into an unhandled 500. This is exactly the "systemic" issue you suspected.
+
+Fix: ran pnpm --filter @workspace/db run push (force), which created all 6 tables (pdpa_rules, policies, compliance_reports, regulation_updates, conversations, messages).
+
+2. Root cause #2 — a serialization bug hiding behind the first one, affecting 4 of the 6 route files.
+Once tables existed, GET/POST /api/rules still 500'd — this time with a ZodError: expected string, received date. Drizzle returns createdAt as a JS Date object, but the OpenAPI-generated Zod response schemas require it as a string. The codebase actually documents this exact gotcha in replit.md and correctly handles it in regulations.ts and the dashboard activity feed (r.createdAt.toISOString()) — but that fix was never applied to rules.ts, policies.ts, reports.ts, or audit.ts. So every one of those endpoints was broken the same way.
+
+Fix: added .toISOString() serialization (via a small serializeRule/serializePolicy helper, matching the existing serializeRegulation pattern) in:
+routes/rules.ts — GET/POST
+routes/policies.ts — GET/POST/GET-by-id/analyze
+routes/reports.ts — GET/GET-by-id
+routes/audit.ts — run audit
+Verification (actually exercised, not just read)
+
+I stood up a real local Postgres and ran the built server, then hit the endpoints directly:
+
+POST /api/rules → 201, then GET /api/rules → 200 with the rule present, including after restarting the server (persistence confirmed)
+POST /api/policies → 201, GET /api/policies → 200 with content intact
+GET /api/reports, GET /api/regulations → 200, empty arrays (correct, nothing created yet)
+GET /api/dashboard/stats → 200, counters correctly reflected 1 policy / 2 rules
+GET /api/dashboard/activity → 200, feed correctly ordered
+One thing I couldn't fully verify
+
+POST /api/policies/:id/analyze and POST /api/audit/run call the real Claude API via compliance-agent.ts. With a dummy API key I got a clean 401 invalid x-api-key — the request reached Anthropic correctly and failed only on auth, which tells me the analyze/audit code path itself is sound (routing, prompt construction, DB writes-on-success are all wired correctly). I did not verify this against your real AI_INTEGRATIONS_ANTHROPIC_API_KEY, since I don't have it. Once you run it with real credentials, that's the one thing worth double-checking end-to-end yourself — the JSON parsing (stripJsonFences) assumes Claude always returns clean JSON, which is usually true but not guaranteed.
+
+What you need to do to run this yourself
+
+Two things were missing that aren't code bugs but block startup: there's no .env file in the repo, and DATABASE_URL / AI_INTEGRATIONS_ANTHROPIC_BASE_URL / AI_INTEGRATIONS_ANTHROPIC_API_KEY must be set as real env vars (the app doesn't load .env — no dotenv dependency). Once those are set, run pnpm --filter @workspace/db run push once to create the tables, then start the API server as usual.

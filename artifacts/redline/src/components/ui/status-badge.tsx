@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { ComplianceFindingStatus, RegulationUpdateStatus } from "@workspace/api-client-react/api.schemas";
+import { ComplianceFindingStatus, RegulationUpdateStatus } from "@workspace/api-client-react";
 
 interface StatusBadgeProps {
   status: ComplianceFindingStatus | RegulationUpdateStatus | string;

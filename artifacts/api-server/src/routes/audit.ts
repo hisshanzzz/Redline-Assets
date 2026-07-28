@@ -41,6 +41,7 @@ router.post("/audit/run", async (_req, res): Promise<void> => {
   const result = {
     reports: reports.map((r) => ({
       ...r,
+      createdAt: r.createdAt.toISOString(),
       findings: r.findings as object[],
       recommendedActions: (r.recommendedActions as string[]) ?? [],
     })),

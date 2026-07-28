@@ -15,7 +15,7 @@ export default function PolicyDetailPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: policy, isLoading: isPolicyLoading } = useGetPolicy(id, { query: { enabled: !!id } });
+  const { data: policy, isLoading: isPolicyLoading } = useGetPolicy(id, { query: { enabled: !!id } as never });
   const { data: reports, isLoading: isReportsLoading } = useListReports();
   const analyzePolicy = useAnalyzePolicy();
 

@@ -10,9 +10,13 @@ import {
 
 const router: IRouter = Router();
 
+function serializeRule(r: typeof pdpaRulesTable.$inferSelect) {
+  return { ...r, createdAt: r.createdAt.toISOString() };
+}
+
 router.get("/rules", async (_req, res): Promise<void> => {
   const rules = await db.select().from(pdpaRulesTable).orderBy(pdpaRulesTable.createdAt);
-  res.json(ListRulesResponse.parse(rules));
+  res.json(ListRulesResponse.parse(rules.map(serializeRule)));
 });
 
 router.post("/rules", async (req, res): Promise<void> => {
@@ -22,7 +26,7 @@ router.post("/rules", async (req, res): Promise<void> => {
     return;
   }
   const [rule] = await db.insert(pdpaRulesTable).values(parsed.data).returning();
-  res.status(201).json(CreateRuleResponse.parse(rule));
+  res.status(201).json(CreateRuleResponse.parse(serializeRule(rule)));
 });
 
 router.delete("/rules/:id", async (req, res): Promise<void> => {

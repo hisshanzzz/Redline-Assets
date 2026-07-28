@@ -15,9 +15,22 @@ import { analyzePolicy, generateReport } from "../lib/compliance-agent";
 
 const router: IRouter = Router();
 
+function serializePolicy(p: typeof policiesTable.$inferSelect) {
+  return { ...p, createdAt: p.createdAt.toISOString() };
+}
+
+function serializeReport(r: typeof complianceReportsTable.$inferSelect) {
+  return {
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    findings: r.findings as object[],
+    recommendedActions: (r.recommendedActions as string[]) ?? [],
+  };
+}
+
 router.get("/policies", async (_req, res): Promise<void> => {
   const policies = await db.select().from(policiesTable).orderBy(desc(policiesTable.createdAt));
-  res.json(ListPoliciesResponse.parse(policies));
+  res.json(ListPoliciesResponse.parse(policies.map(serializePolicy)));
 });
 
 router.post("/policies", async (req, res): Promise<void> => {
@@ -27,7 +40,7 @@ router.post("/policies", async (req, res): Promise<void> => {
     return;
   }
   const [policy] = await db.insert(policiesTable).values(parsed.data).returning();
-  res.status(201).json(CreatePolicyResponse.parse(policy));
+  res.status(201).json(CreatePolicyResponse.parse(serializePolicy(policy)));
 });
 
 router.get("/policies/:id", async (req, res): Promise<void> => {
@@ -44,7 +57,7 @@ router.get("/policies/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Policy not found" });
     return;
   }
-  res.json(GetPolicyResponse.parse(policy));
+  res.json(GetPolicyResponse.parse(serializePolicy(policy)));
 });
 
 router.delete("/policies/:id", async (req, res): Promise<void> => {
@@ -102,11 +115,7 @@ router.post("/policies/:id/analyze", async (req, res): Promise<void> => {
     })
     .returning();
 
-  res.json(AnalyzePolicyResponse.parse({
-    ...report,
-    findings: report.findings as object[],
-    recommendedActions: (report.recommendedActions as string[]) ?? [],
-  }));
+  res.json(AnalyzePolicyResponse.parse(serializeReport(report)));
 });
 
 export default router;

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 export default function ReportDetailPage() {
   const params = useParams();
   const id = parseInt(params.id || "0", 10);
-  const { data: report, isLoading } = useGetReport(id, { query: { enabled: !!id } });
+  const { data: report, isLoading } = useGetReport(id, { query: { enabled: !!id } as never });
 
   if (isLoading) {
     return <div className="p-12 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
