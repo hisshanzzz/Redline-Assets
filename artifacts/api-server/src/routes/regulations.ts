@@ -22,6 +22,7 @@ const router: IRouter = Router();
 function serializeRegulation(r: typeof regulationUpdatesTable.$inferSelect) {
   return {
     ...r,
+    createdAt: r.createdAt.toISOString(),
     requirement: r.requirement ?? null,
     affectedPolicies: (r.affectedPolicies as object[]) ?? [],
     processedAt: r.processedAt ? r.processedAt.toISOString() : null,
